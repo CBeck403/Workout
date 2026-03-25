@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
+<title>FIT4</title>
+<link rel="manifest" href="manifest-fit4.json">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,#root{min-height:100vh;min-height:100dvh;background:#0a0a0a;color:#e5e5e5;font-family:'Inter',-apple-system,sans-serif}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+button{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+const PROGRAM = [
+  {
+    id:"upper_str",name:"UPPER STRENGTH",subtitle:"Build · Push & Pull",type:"upper",
+    zone2:null,
+    warmup:["Band pull-aparts × 15","Band dislocates × 10","Dead hang 20s","Cat-cow × 10","Thoracic rotations × 8/side"],
+    exercises:[
+      {id:"w_ohp",name:"DB Shoulder Press",equip:"Dumbbells + Bench (seated)",sets:3,reps:"10",rest:90,group:"SHOULDERS"},
+      {id:"w_row",name:"Single-Arm Cable Row",equip:"Single Cable",sets:3,reps:"12/arm",rest:60,group:"BACK"},
+      {id:"w_pushup",name:"Push-Ups (or Incline)",equip:"Bench for incline option",sets:3,reps:"12",rest:60,group:"CHEST"},
+      {id:"w_pullup",name:"Band-Assisted Pullups",equip:"Pull-up Bar + Band",sets:3,reps:"6–8",rest:90,group:"BACK"},
+      {id:"w_fly",name:"Single-Arm Cable Fly",equip:"Single Cable",sets:3,reps:"12/arm",rest:60,group:"CHEST"},
+      {id:"w_lat_raise",name:"Lateral Raises",equip:"Dumbbells",sets:3,reps:"15",rest:45,group:"SHOULDERS"},
+      {id:"w_curl",name:"DB Curls",equip:"Dumbbells",sets:3,reps:"12",rest:45,group:"BICEPS"},
+      {id:"w_tri",name:"Cable Pushdowns",equip:"Single Cable",sets:3,reps:"15",rest:45,group:"TRICEPS"},
+    ],
+  },
+  {
+    id:"lower_str",name:"LOWER STRENGTH",subtitle:"Build · Glutes & Legs",type:"lower",
+    zone2:{name:"Bike",duration:"15–20 min",note:"HR 120–140 · Easy cooldown spin"},
+    warmup:["Diaphragmatic breathing × 10 (pelvic floor)","Glute bridge hold 30s","Dead bugs × 10/side","Bird dog × 8/side","Goblet squat hold 20s"],
+    exercises:[
+      {id:"w_ssb",name:"SSB Squat",equip:"SSB + Rack",sets:3,reps:"10",rest:120,group:"QUADS"},
+      {id:"w_hip_thrust",name:"Barbell Hip Thrust",equip:"Barbell + Bench",sets:4,reps:"12",rest:90,group:"GLUTES"},
+      {id:"w_bss",name:"Bulgarian Split Squat",equip:"Dumbbells + Bench",sets:3,reps:"10/side",rest:90,group:"QUADS / GLUTES"},
+      {id:"w_ghr",name:"GHR",equip:"GHR",sets:3,reps:"10",rest:60,group:"HAMSTRINGS"},
+      {id:"w_calf",name:"Calf Raises",equip:"Barbell + Block",sets:3,reps:"15",rest:45,group:"CALVES"},
+      {id:"w_pallof",name:"Pallof Press (Band)",equip:"Band + Rack",sets:3,reps:"10/side",rest:45,group:"CORE — ANTI-ROTATION"},
+      {id:"w_bird_dog",name:"Bird Dog Hold",equip:"Bodyweight",sets:3,reps:"20s/side",rest:30,group:"BACK RESILIENCE"},
+    ],
+  },
+  {
+    id:"upper_circuit",name:"UPPER CIRCUIT",subtitle:"Burn · CrossFit Style",type:"upper",
+    zone2:null,
+    warmup:["Skip rope 2 min","Band pull-aparts × 15","Arm circles × 10 each way","Dead hang 20s","Thoracic rotations × 8/side"],
+    notes:"Complete 4 rounds. Rest 90s between rounds. Move continuously within the round.",
+    circuit:true,
+    exercises:[
+      {id:"wc_pushup",name:"Push-Ups",equip:"Floor",sets:4,reps:"12",rest:0,group:"ROUND"},
+      {id:"wc_row",name:"KB Row",equip:"Kettlebell",sets:4,reps:"10/arm",rest:0,group:"ROUND"},
+      {id:"wc_press",name:"DB Push Press",equip:"Dumbbells",sets:4,reps:"10",rest:0,group:"ROUND"},
+      {id:"wc_pullup",name:"Band-Assisted Pullups",equip:"Pull-up Bar + Band",sets:4,reps:"5–8",rest:0,group:"ROUND"},
+      {id:"wc_face_pull",name:"Band Pull-Aparts",equip:"Band",sets:4,reps:"15",rest:0,group:"ROUND"},
+      {id:"wc_carry",name:"KB Front Rack Carry",equip:"Kettlebells",sets:4,reps:"30m",rest:90,group:"ROUND — then REST 90s"},
+    ],
+    finisher:{name:"AMRAP 8 min",exercises:["10 KB Swings","8 Push-Ups","6 Goblet Squats"],note:"Light weight · Keep moving · Score = total rounds"},
+  },
+  {
+    id:"lower_circuit",name:"LOWER CIRCUIT",subtitle:"Burn · Conditioning + Glutes",type:"lower",
+    zone2:{name:"Trueform Runner",duration:"15 min",note:"HR 120–140 · Self-powered easy jog cooldown"},
+    warmup:["Diaphragmatic breathing × 10 (pelvic floor)","Glute bridge × 12","Dead bugs × 10/side","Banded clamshells × 12/side","Goblet squat × 8"],
+    notes:"Complete 4 rounds. Rest 90s between rounds. Move continuously within the round.",
+    circuit:true,
+    exercises:[
+      {id:"wc_goblet",name:"Goblet Squat",equip:"Kettlebell",sets:4,reps:"12",rest:0,group:"ROUND"},
+      {id:"wc_swing",name:"KB Swings",equip:"Kettlebell",sets:4,reps:"15",rest:0,group:"ROUND"},
+      {id:"wc_step",name:"DB Step-Ups",equip:"Dumbbells + Bench",sets:4,reps:"10/side",rest:0,group:"ROUND"},
+      {id:"wc_ghr",name:"GHR",equip:"GHR",sets:4,reps:"8",rest:0,group:"ROUND"},
+      {id:"wc_bridge",name:"Single-Leg Glute Bridge",equip:"Bodyweight",sets:4,reps:"10/side",rest:0,group:"ROUND"},
+      {id:"wc_farmer",name:"KB Farmer Carry",equip:"Kettlebells",sets:4,reps:"40m",rest:90,group:"ROUND — then REST 90s"},
+    ],
+    finisher:{name:"Tabata 4 min",exercises:["20s Skip Rope ALL OUT","10s Rest","× 8 rounds"],note:"Finish strong · Total effort"},
+  },
+];
+
+const OPTIONAL_DAYS = [
+  {
+    id:"opt_cardio",name:"ZONE 2 CARDIO",subtitle:"Optional · Fat Burn + Recovery",type:"cardio",
+    description:"Pick any one — 30–40 min at HR 120–140. Conversational pace throughout.",
+    options:["Stairmill — 30 min hands-off","Trueform Runner — 35 min easy","Bike — 40 min steady","Skip Rope — 30s on / 30s off × 30 min"],
+    core:["McGill curl-up × 10 (hold 8s each)","Side plank × 30s/side × 2","Bird dog × 10/side","Dead bugs × 10/side","Diaphragmatic breathing × 2 min (pelvic floor focus)"],
+  },
+  {
+    id:"opt_mobility",name:"ACTIVE RECOVERY",subtitle:"Optional · Mobility + Pelvic Floor",type:"recovery",
+    description:"Low intensity movement. Great for days you're sore or short on time.",
+    options:["Walk outside 20–30 min","Bike easy 20 min","Gentle stretching 15 min"],
+    core:["Cat-cow × 15","Thoracic rotations × 10/side","90-90 hip switches × 8/side","Child's pose 60s","Pigeon stretch 45s/side","Banded clamshells × 15/side","Glute bridge hold 3 × 30s","Diaphragmatic breathing × 3 min"],
+  },
+];
+
+const PHASE_INFO = {
+  foundation:{label:"FOUNDATION",color:"#a78bfa",note:"Weeks 1–3 · Build patterns · Moderate weight · Learn the movements"},
+  build:{label:"BUILD",color:"#3b82f6",note:"Weeks 4–6 · Add weight · Push intensity · Circuits get faster"},
+  push:{label:"PUSH",color:"#f43f5e",note:"Weeks 7+ · Full effort · Progressive overload · Trust the process"},
+};
+
+function load(){try{return JSON.parse(localStorage.getItem("fit4-state"))}catch{return null}}
+function save(s){localStorage.setItem("fit4-state",JSON.stringify(s))}
+function formatTime(s){const m=Math.floor(s/60);return`${m}:${(s%60).toString().padStart(2,"0")}`}
+
+function RestTimer({duration,onDone}){
+  const[time,setTime]=useState(duration);
+  const ref=useRef(null);
+  useEffect(()=>{
+    ref.current=setInterval(()=>{
+      setTime(t=>{
+        if(t<=1){clearInterval(ref.current);if(navigator.vibrate)navigator.vibrate([200,100,200]);onDone();return 0}
+        return t-1;
+      });
+    },1000);
+    return()=>clearInterval(ref.current);
+  },[duration,onDone]);
+  const pct=time/duration;
+  return(
+    <div style={{position:"fixed",bottom:0,left:0,right:0,zIndex:100,background:"linear-gradient(to top,rgba(0,0,0,0.98),rgba(0,0,0,0.9))",padding:"20px 24px 34px",borderTop:"1px solid rgba(255,255,255,0.1)",textAlign:"center"}}>
+      <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.15em",color:"#737373",marginBottom:6}}>REST</div>
+      <div style={{fontSize:48,fontWeight:800,color:pct<0.25?"#22c55e":"#e5e5e5",fontFamily:"'JetBrains Mono',monospace"}}>{formatTime(time)}</div>
+      <div style={{height:4,borderRadius:2,background:"rgba(255,255,255,0.06)",marginTop:12,overflow:"hidden"}}>
+        <div style={{height:"100%",width:`${pct*100}%`,background:pct<0.25?"#22c55e":"#f43f5e",borderRadius:2,transition:"width 1s linear"}}/>
+      </div>
+      <button onClick={onDone} style={{marginTop:14,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"10px 32px",color:"#a3a3a3",fontSize:14,cursor:"pointer"}}>Skip</button>
+    </div>
+  );
+}
+
+function RoundTimer({onDone}){
+  const[time,setTime]=useState(90);
+  const ref=useRef(null);
+  useEffect(()=>{
+    ref.current=setInterval(()=>{
+      setTime(t=>{
+        if(t<=1){clearInterval(ref.current);if(navigator.vibrate)navigator.vibrate([200,100,200]);onDone();return 0}
+        return t-1;
+      });
+    },1000);
+    return()=>clearInterval(ref.current);
+  },[onDone]);
+  const pct=time/90;
+  return(
+    <div style={{position:"fixed",bottom:0,left:0,right:0,zIndex:100,background:"linear-gradient(to top,rgba(0,0,0,0.98),rgba(0,0,0,0.9))",padding:"20px 24px 34px",borderTop:"1px solid rgba(244,63,94,0.3)",textAlign:"center"}}>
+      <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.15em",color:"#f43f5e",marginBottom:6}}>ROUND REST</div>
+      <div style={{fontSize:48,fontWeight:800,color:pct<0.3?"#22c55e":"#e5e5e5",fontFamily:"'JetBrains Mono',monospace"}}>{formatTime(time)}</div>
+      <div style={{height:4,borderRadius:2,background:"rgba(255,255,255,0.06)",marginTop:12,overflow:"hidden"}}>
+        <div style={{height:"100%",width:`${pct*100}%`,background:pct<0.3?"#22c55e":"#f43f5e",borderRadius:2,transition:"width 1s linear"}}/>
+      </div>
+      <button onClick={onDone} style={{marginTop:14,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"10px 32px",color:"#a3a3a3",fontSize:14,cursor:"pointer"}}>Skip</button>
+    </div>
+  );
+}
+
+function ExerciseCard({exercise,weights,completedSets,onComplete,onWeightChange,isCircuit}){
+  const[expanded,setExpanded]=useState(false);
+  const targetSets=exercise.sets;
+  const done=completedSets>=targetSets;
+  const w=weights[exercise.id]||0;
+  const btnS={background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"8px 12px",color:"#e5e5e5",fontSize:15,fontWeight:700,cursor:"pointer"};
+  return(
+    <div style={{background:done?"rgba(244,63,94,0.06)":"rgba(255,255,255,0.03)",border:`1px solid ${done?"rgba(244,63,94,0.25)":"rgba(255,255,255,0.06)"}`,borderRadius:12,padding:"14px 16px",marginBottom:10,transition:"all 0.2s"}}>
+      <div onClick={()=>setExpanded(!expanded)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",cursor:"pointer"}}>
+        <div style={{flex:1}}>
+          <div style={{fontSize:10,fontWeight:700,color:isCircuit?"#f43f5e50":"#737373",letterSpacing:"0.1em",marginBottom:2}}>{exercise.group}</div>
+          <div style={{fontSize:16,fontWeight:600,color:done?"#f43f5e":"#e5e5e5"}}>{exercise.name}</div>
+          <div style={{fontSize:11,color:"#525252",marginTop:1}}>{exercise.equip}</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:15,fontWeight:700,color:"#a3a3a3",fontFamily:"'JetBrains Mono',monospace"}}>{completedSets}/{targetSets} × {exercise.reps}</div>
+          {w>0&&<div style={{fontSize:12,color:"#737373"}}>{w} lbs</div>}
+        </div>
+      </div>
+      {expanded&&(
+        <div style={{marginTop:14,paddingTop:14,borderTop:"1px solid rgba(255,255,255,0.06)"}}>
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+            <span style={{fontSize:12,color:"#737373",width:50}}>Weight</span>
+            <button onClick={()=>onWeightChange(exercise.id,Math.max(0,w-5))} style={btnS}>−5</button>
+            <input type="number" value={w||""} onChange={e=>onWeightChange(exercise.id,Number(e.target.value)||0)} style={{background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"8px 4px",width:70,textAlign:"center",color:"#e5e5e5",fontSize:18,fontWeight:700,fontFamily:"'JetBrains Mono',monospace"}}/>
+            <button onClick={()=>onWeightChange(exercise.id,w+5)} style={btnS}>+5</button>
+            <span style={{fontSize:13,color:"#525252"}}>lbs</span>
+          </div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {Array.from({length:targetSets}).map((_,i)=>(
+              <button key={i} onClick={()=>onComplete(exercise.id,i+1)} style={{flex:"1 0 auto",minWidth:48,padding:"12px 0",borderRadius:8,border:"none",cursor:"pointer",fontSize:14,fontWeight:700,background:i<completedSets?"#f43f5e":"rgba(255,255,255,0.06)",color:i<completedSets?"#fff":"#737373",transition:"all 0.15s"}}>
+                {isCircuit?`R${i+1}`:`S${i+1}`}
+              </button>
+            ))}
+          </div>
+          {exercise.rest>0&&<div style={{fontSize:11,color:"#525252",marginTop:8,textAlign:"center"}}>Rest: {exercise.rest}s between sets</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function App(){
+  const[state,setState]=useState(null);
+  const[view,setView]=useState("home");
+  const[timer,setTimer]=useState(null);
+  const[roundTimer,setRoundTimer]=useState(false);
+  const[showWarmup,setShowWarmup]=useState(false);
+  const[showOptional,setShowOptional]=useState(null);
+
+  useEffect(()=>{
+    const s=load();
+    if(s){setState(s)}else{
+      const init={currentDay:0,weekNumber:1,startDate:new Date().toISOString().split("T")[0],weights:{},sessions:[],activeSession:null};
+      save(init);setState(init);
+    }
+  },[]);
+
+  const update=useCallback(ns=>{setState(ns);save(ns)},[]);
+  const getPhase=()=>{if(!state)return"foundation";if(state.weekNumber<=3)return"foundation";if(state.weekNumber<=6)return"build";return"push"};
+
+  if(!state)return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",color:"#525252"}}>Loading...</div>;
+
+  const today=PROGRAM[state.currentDay||0];
+  const phase=getPhase();
+  const phaseInfo=PHASE_INFO[phase];
+
+  const startWorkout=()=>{
+    const session={dayId:today.id,date:new Date().toISOString(),sets:{},startTime:Date.now()};
+    update({...state,activeSession:session});setView("workout");
+  };
+  const completeSet=(exId,setNum)=>{
+    const session={...state.activeSession};
+    const current=session.sets[exId]||0;
+    session.sets[exId]=setNum>current?setNum:setNum-1;
+    update({...state,activeSession:session});
+    const ex=today.exercises.find(e=>e.id===exId);
+    if(ex&&setNum>current){
+      if(ex.rest>0)setTimer({duration:ex.rest,key:Date.now()});
+    }
+  };
+  const updateWeight=(exId,val)=>{
+    const w={...state.weights,[exId]:val};
+    update({...state,weights:w,activeSession:state.activeSession?{...state.activeSession}:null});
+  };
+  const finishWorkout=()=>{
+    const session={...state.activeSession,endTime:Date.now()};
+    const sessions=[...state.sessions,session];
+    const nextDay=(state.currentDay+1)%4;
+    const nextWeek=nextDay===0?state.weekNumber+1:state.weekNumber;
+    update({...state,currentDay:nextDay,weekNumber:nextWeek,sessions,activeSession:null});
+    setTimer(null);setRoundTimer(false);setView("home");
+  };
+  const resetProgram=()=>{
+    const init={currentDay:0,weekNumber:1,startDate:new Date().toISOString().split("T")[0],weights:state?.weights||{},sessions:[],activeSession:null};
+    update(init);setView("home");
+  };
+
+  const typeColors={upper:"#a78bfa",lower:"#f43f5e",cardio:"#3b82f6",recovery:"#22c55e"};
+
+  // HOME
+  if(view==="home"){
+    return(
+      <div style={{padding:"24px 20px",maxWidth:480,margin:"0 auto"}}>
+        <div style={{marginBottom:28}}>
+          <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.15em",color:"#525252",marginBottom:4}}>{new Date().toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"}).toUpperCase()}</div>
+          <div style={{fontSize:28,fontWeight:800,color:"#fafafa",letterSpacing:"-0.02em"}}>{state.activeSession?"Workout in Progress":"FIT4"}</div>
+          <div style={{fontSize:13,color:"#525252",marginTop:2}}>4-Day Strength + Circuit Program</div>
+        </div>
+        <div style={{background:`${phaseInfo.color}10`,border:`1px solid ${phaseInfo.color}30`,borderRadius:10,padding:"12px 16px",marginBottom:20}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+            <div style={{fontSize:10,fontWeight:800,letterSpacing:"0.15em",color:phaseInfo.color,background:`${phaseInfo.color}20`,padding:"3px 8px",borderRadius:4}}>{phaseInfo.label}</div>
+            <span style={{fontSize:12,color:"#737373"}}>Week {state.weekNumber}</span>
+          </div>
+          <div style={{fontSize:12,color:"#a3a3a3"}}>{phaseInfo.note}</div>
+        </div>
+        <div style={{display:"flex",gap:8,marginBottom:24,justifyContent:"center"}}>
+          {PROGRAM.map((d,i)=>{
+            const c=typeColors[d.type];
+            return(
+              <div key={d.id} style={{textAlign:"center",flex:1}}>
+                <div style={{fontSize:8,color:"#525252",marginBottom:4,fontWeight:700,letterSpacing:"0.05em"}}>{d.type==="upper"?(d.circuit?"UPR⚡":"UPR 💪"):(d.circuit?"LWR⚡":"LWR 💪")}</div>
+                <div style={{height:40,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,
+                  background:i===state.currentDay?`${c}20`:"rgba(255,255,255,0.03)",
+                  color:i===state.currentDay?"#fafafa":i<state.currentDay?"#22c55e":"#525252",
+                  border:i===state.currentDay?`2px solid ${c}`:"1px solid rgba(255,255,255,0.06)"}}>
+                  {i<state.currentDay?"✓":`D${i+1}`}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:16,padding:20,marginBottom:20}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:16}}>
+            <div>
+              <div style={{fontSize:22,fontWeight:800,color:"#fafafa"}}>{today.name}</div>
+              <div style={{fontSize:13,color:"#737373"}}>{today.subtitle}</div>
+            </div>
+            {today.circuit&&<div style={{fontSize:10,fontWeight:700,letterSpacing:"0.1em",padding:"4px 10px",borderRadius:6,background:"#f43f5e15",color:"#f43f5e"}}>CIRCUIT</div>}
+          </div>
+          {today.notes&&<div style={{fontSize:12,color:"#a78bfa",marginBottom:12,padding:"8px 12px",background:"rgba(167,139,250,0.06)",borderRadius:8}}>{today.notes}</div>}
+          {today.exercises.map(ex=>(
+            <div key={ex.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:"1px solid rgba(255,255,255,0.03)"}}>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:14,color:"#a3a3a3"}}>{ex.name}</div>
+                <div style={{fontSize:10,color:"#3f3f3f"}}>{ex.equip}</div>
+              </div>
+              <span style={{fontSize:13,color:"#525252",fontFamily:"'JetBrains Mono',monospace",whiteSpace:"nowrap",marginLeft:8}}>
+                {ex.sets}×{ex.reps}{state.weights[ex.id]?` @${state.weights[ex.id]}`:""}
+              </span>
+            </div>
+          ))}
+          {today.finisher&&(
+            <div style={{marginTop:12,padding:"10px 14px",borderRadius:8,background:"rgba(244,63,94,0.08)",border:"1px solid rgba(244,63,94,0.15)"}}>
+              <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.1em",color:"#f43f5e",marginBottom:4}}>🔥 FINISHER — {today.finisher.name}</div>
+              {today.finisher.exercises.map((e,i)=><div key={i} style={{fontSize:13,color:"#a3a3a3"}}>{e}</div>)}
+              <div style={{fontSize:11,color:"#525252",marginTop:4}}>{today.finisher.note}</div>
+            </div>
+          )}
+          {today.zone2&&(
+            <div style={{marginTop:12,padding:"10px 14px",borderRadius:8,background:"rgba(59,130,246,0.08)",border:"1px solid rgba(59,130,246,0.15)"}}>
+              <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.1em",color:"#3b82f6",marginBottom:2}}>ZONE 2 — {today.zone2.name.toUpperCase()}</div>
+              <div style={{fontSize:12,color:"#737373"}}>{today.zone2.duration} · {today.zone2.note}</div>
+            </div>
+          )}
+        </div>
+        <button onClick={state.activeSession?()=>setView("workout"):startWorkout} style={{width:"100%",padding:"18px",borderRadius:12,border:"none",cursor:"pointer",fontSize:16,fontWeight:800,letterSpacing:"0.05em",
+          background:state.activeSession?"linear-gradient(135deg,#f59e0b,#d97706)":"linear-gradient(135deg,#f43f5e,#e11d48)",color:"#fff"}}>
+          {state.activeSession?"CONTINUE WORKOUT":"START WORKOUT"}
+        </button>
+        <div style={{display:"flex",gap:10,marginTop:16}}>
+          {[["SESSIONS",state.sessions.length],["WEEK",state.weekNumber],["THIS WEEK",Math.round((state.currentDay/4)*100)+"%"]].map(([l,v])=>(
+            <div key={l} style={{flex:1,background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:10,padding:14,textAlign:"center"}}>
+              <div style={{fontSize:22,fontWeight:800,color:"#fafafa",fontFamily:"'JetBrains Mono',monospace"}}>{v}</div>
+              <div style={{fontSize:10,color:"#525252",fontWeight:600,letterSpacing:"0.1em"}}>{l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Optional Days */}
+        <div style={{marginTop:24}}>
+          <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.15em",color:"#525252",marginBottom:10}}>OPTIONAL DAYS</div>
+          {OPTIONAL_DAYS.map(od=>(
+            <div key={od.id} style={{marginBottom:8}}>
+              <button onClick={()=>setShowOptional(showOptional===od.id?null:od.id)} style={{width:"100%",padding:"14px 16px",borderRadius:10,background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",color:"#a3a3a3",fontSize:13,cursor:"pointer",textAlign:"left",display:"flex",justifyContent:"space-between"}}>
+                <span><span style={{fontWeight:700}}>{od.name}</span> — {od.subtitle}</span>
+                <span style={{color:"#525252"}}>{showOptional===od.id?"▾":"▸"}</span>
+              </button>
+              {showOptional===od.id&&(
+                <div style={{padding:"14px 16px",background:"rgba(255,255,255,0.02)",borderRadius:"0 0 10px 10px",border:"1px solid rgba(255,255,255,0.04)",borderTop:"none"}}>
+                  <div style={{fontSize:12,color:"#737373",marginBottom:10}}>{od.description}</div>
+                  <div style={{fontSize:11,fontWeight:700,color:"#525252",letterSpacing:"0.1em",marginBottom:6}}>OPTIONS</div>
+                  {od.options.map((o,i)=><div key={i} style={{fontSize:13,color:"#a3a3a3",padding:"4px 0"}}>• {o}</div>)}
+                  <div style={{fontSize:11,fontWeight:700,color:"#525252",letterSpacing:"0.1em",marginTop:10,marginBottom:6}}>{od.id==="opt_cardio"?"CORE WORK":"MOBILITY + PELVIC FLOOR"}</div>
+                  {od.core.map((c,i)=><div key={i} style={{fontSize:13,color:"#a3a3a3",padding:"3px 0"}}>• {c}</div>)}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Recent sessions */}
+        {state.sessions.length>0&&(
+          <div style={{marginTop:24}}>
+            <div style={{fontSize:11,fontWeight:700,letterSpacing:"0.15em",color:"#525252",marginBottom:10}}>RECENT SESSIONS</div>
+            {state.sessions.slice(-5).reverse().map((s,i)=>{
+              const d=PROGRAM.find(p=>p.id===s.dayId);
+              const dur=s.endTime?Math.round((s.endTime-s.startTime)/60000):"—";
+              return(
+                <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:"1px solid rgba(255,255,255,0.03)"}}>
+                  <div>
+                    <div style={{fontSize:14,fontWeight:600,color:"#a3a3a3"}}>{d?.name||s.dayId}</div>
+                    <div style={{fontSize:11,color:"#525252"}}>{new Date(s.date).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</div>
+                  </div>
+                  <div style={{fontSize:13,color:"#525252",fontFamily:"'JetBrains Mono',monospace"}}>{dur} min</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div style={{marginTop:20,padding:"12px 16px",borderRadius:8,background:"rgba(244,63,94,0.04)",border:"1px solid rgba(244,63,94,0.1)"}}>
+          <div style={{fontSize:10,fontWeight:700,letterSpacing:"0.1em",color:"#f43f5e50",marginBottom:4}}>⚠️ BACK SAFETY</div>
+          <div style={{fontSize:11,color:"#525252"}}>No deadlifts · No heavy back squats · No crunches/sit-ups · Stop any exercise that causes back pain · SSB keeps torso upright</div>
+        </div>
+
+        <button onClick={()=>{if(confirm("Reset to Week 1? Weights kept."))resetProgram()}} style={{marginTop:12,width:"100%",padding:"12px",borderRadius:8,background:"transparent",border:"1px solid rgba(255,255,255,0.06)",color:"#525252",fontSize:12,cursor:"pointer"}}>Reset Program to Week 1</button>
+      </div>
+    );
+  }
+
+  // WORKOUT
+  if(view==="workout"&&state.activeSession){
+    const session=state.activeSession;
+    const totalSets=today.exercises.reduce((a,e)=>a+e.sets,0);
+    const doneSets=today.exercises.reduce((a,e)=>a+(session.sets[e.id]||0),0);
+    const elapsed=Math.round((Date.now()-session.startTime)/60000);
+    return(
+      <div style={{paddingBottom:(timer||roundTimer)?160:20}}>
+        <div style={{padding:"20px 20px",maxWidth:480,margin:"0 auto"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+            <button onClick={()=>setView("home")} style={{background:"none",border:"none",color:"#737373",fontSize:14,cursor:"pointer"}}>← Back</button>
+            <div style={{fontSize:13,color:"#525252",fontFamily:"'JetBrains Mono',monospace"}}>{elapsed}m</div>
+          </div>
+          <div style={{marginBottom:16}}>
+            <div style={{fontSize:22,fontWeight:800,color:"#fafafa"}}>{today.name}</div>
+            <div style={{fontSize:13,color:"#737373"}}>{today.subtitle} · {doneSets}/{totalSets} {today.circuit?"rounds":"sets"}</div>
+            <div style={{height:3,borderRadius:2,background:"rgba(255,255,255,0.06)",marginTop:10,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${(doneSets/totalSets)*100}%`,background:doneSets===totalSets?"#22c55e":"#f43f5e",borderRadius:2,transition:"width 0.3s"}}/>
+            </div>
+          </div>
+
+          {/* Warmup toggle */}
+          <button onClick={()=>setShowWarmup(!showWarmup)} style={{width:"100%",padding:"10px 14px",borderRadius:8,background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",color:"#737373",fontSize:12,cursor:"pointer",textAlign:"left",marginBottom:14}}>
+            {showWarmup?"▾":"▸"} Warm-Up
+          </button>
+          {showWarmup&&(
+            <div style={{padding:"10px 14px",background:"rgba(255,255,255,0.02)",borderRadius:"0 0 8px 8px",border:"1px solid rgba(255,255,255,0.04)",borderTop:"none",marginBottom:14,marginTop:-14}}>
+              {today.warmup.map((w,i)=><div key={i} style={{fontSize:13,color:"#a3a3a3",padding:"3px 0"}}>• {w}</div>)}
+            </div>
+          )}
+
+          {today.notes&&<div style={{fontSize:12,color:"#a78bfa",marginBottom:14,padding:"8px 12px",background:"rgba(167,139,250,0.06)",borderRadius:8}}>{today.notes}</div>}
+
+          {today.exercises.map(ex=>(
+            <ExerciseCard key={ex.id} exercise={ex} weights={state.weights} completedSets={session.sets[ex.id]||0} onComplete={completeSet} onWeightChange={updateWeight} isCircuit={today.circuit}/>
+          ))}
+
+          {today.circuit&&!roundTimer&&(
+            <button onClick={()=>setRoundTimer(true)} style={{width:"100%",padding:"14px",borderRadius:10,border:"1px solid rgba(244,63,94,0.2)",background:"rgba(244,63,94,0.06)",color:"#f43f5e",fontSize:14,fontWeight:700,cursor:"pointer",marginTop:8}}>
+              ⏱ Start 90s Round Rest
+            </button>
+          )}
+
+          {today.finisher&&(
+            <div style={{marginTop:14,padding:16,borderRadius:12,background:"rgba(244,63,94,0.06)",border:"1px solid rgba(244,63,94,0.15)"}}>
+              <div style={{fontSize:12,fontWeight:700,letterSpacing:"0.1em",color:"#f43f5e",marginBottom:6}}>🔥 FINISHER — {today.finisher.name}</div>
+              {today.finisher.exercises.map((e,i)=><div key={i} style={{fontSize:14,color:"#a3a3a3"}}>{e}</div>)}
+              <div style={{fontSize:11,color:"#525252",marginTop:4}}>{today.finisher.note}</div>
+            </div>
+          )}
+
+          {today.zone2&&(
+            <div style={{marginTop:12,padding:16,borderRadius:12,background:"rgba(59,130,246,0.06)",border:"1px solid rgba(59,130,246,0.15)"}}>
+              <div style={{fontSize:12,fontWeight:700,letterSpacing:"0.1em",color:"#3b82f6",marginBottom:6}}>🫀 ZONE 2 — {today.zone2.name.toUpperCase()}</div>
+              <div style={{fontSize:14,color:"#a3a3a3"}}>{today.zone2.duration}</div>
+              <div style={{fontSize:12,color:"#525252",marginTop:4}}>{today.zone2.note}</div>
+            </div>
+          )}
+
+          <button onClick={finishWorkout} style={{width:"100%",padding:"18px",borderRadius:12,border:"none",cursor:"pointer",fontSize:16,fontWeight:800,letterSpacing:"0.05em",marginTop:20,
+            background:doneSets>=totalSets*0.8?"linear-gradient(135deg,#22c55e,#16a34a)":"rgba(255,255,255,0.06)",
+            color:doneSets>=totalSets*0.8?"#000":"#525252"}}>FINISH WORKOUT</button>
+        </div>
+        {timer&&<RestTimer key={timer.key} duration={timer.duration} onDone={()=>setTimer(null)}/>}
+        {roundTimer&&<RoundTimer onDone={()=>setRoundTimer(false)}/>}
+      </div>
+    );
+  }
+
+  return(
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <button onClick={()=>{update({...state,activeSession:null});setView("home")}} style={{padding:"16px 32px",borderRadius:12,background:"#fafafa",color:"#0a0a0a",border:"none",fontSize:16,fontWeight:700,cursor:"pointer"}}>Go Home</button>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
